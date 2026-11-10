@@ -1,29 +1,35 @@
-/** Folder names the shell tries to plug in. Add a name here to support a new feature. */
-export const FEATURE_NAMES = ['generator', 'reader'];
+import { FEATURE_NAMES, loadFeatures } from './featureLoader.js';
 
-/**
- * @typedef {object} Feature
- * @property {string} id
- * @property {string} label
- * @property {(container: HTMLElement) => Promise<void>} mount
- */
+const byId = (id) => document.getElementById(id);
 
-function noteMissing(name, error) {
-  console.info(`Feature "${name}" not available: ${error.message}`);
+function addTab(feature) {
+  const button = document.createElement('button');
+  button.textContent = feature.label;
+  button.dataset.feature = feature.id;
+  byId('tabs').append(button);
+  const section = document.createElement('section');
+  section.id = `tab-${feature.id}`;
+  byId('app').append(section);
+  return section;
 }
 
-/**
- * Load every feature whose folder exists. Missing folders are skipped quietly.
- * @param {string[]} names
- * @param {(name: string) => Promise<{feature: Feature}>} importer
- * @returns {Promise<Feature[]>}
- */
-export async function loadFeatures(names, importer) {
-  const attempts = names.map((name) =>
-    importer(name).then(
-      (module) => module.feature,
-      (error) => noteMissing(name, error),
-    ),
-  );
-  return (await Promise.all(attempts)).filter(Boolean);
+function showTab(id) {
+  for (const section of byId('app').children) section.hidden = section.id !== `tab-${id}`;
+  for (const button of byId('tabs').children) {
+    button.classList.toggle('active', button.dataset.feature === id);
+  }
 }
+
+function onTabClick(event) {
+  if (event.target.dataset.feature) showTab(event.target.dataset.feature);
+}
+
+async function start() {
+  const features = await loadFeatures(FEATURE_NAMES, (name) => import(`../${name}/feature.js`));
+  byId('empty-message').hidden = features.length > 0;
+  await Promise.all(features.map((feature) => feature.mount(addTab(feature))));
+  byId('tabs').addEventListener('click', onTabClick);
+  if (features.length) showTab(features[0].id);
+}
+
+start();
