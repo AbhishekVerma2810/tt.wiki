@@ -1,24 +1,27 @@
-const FORMAT = 'deflate-raw';
+const POLYNOMIAL = 0xedb88320;
+const BYTE_MASK = 0xff;
+const ALL_BITS = 0xffffffff;
+const TABLE = buildTable();
 
-async function pipeThrough(bytes, transform) {
-  const stream = new Blob([bytes]).stream().pipeThrough(transform);
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+function buildTable() {
+  return Array.from({ length: 256 }, (_, n) => {
+    let value = n;
+    for (let bit = 0; bit < 8; bit++) {
+      value = value & 1 ? POLYNOMIAL ^ (value >>> 1) : value >>> 1;
+    }
+    return value >>> 0;
+  });
 }
 
 /**
- * Compress bytes with deflate so fewer QR codes are needed.
+ * CRC-32 checksum used to prove the rebuilt file is identical.
  * @param {Uint8Array} bytes
- * @returns {Promise<Uint8Array>}
+ * @returns {number} unsigned 32-bit checksum
  */
-export function compress(bytes) {
-  return pipeThrough(bytes, new CompressionStream(FORMAT));
-}
-
-/**
- * Reverse of {@link compress}.
- * @param {Uint8Array} bytes
- * @returns {Promise<Uint8Array>}
- */
-export function decompress(bytes) {
-  return pipeThrough(bytes, new DecompressionStream(FORMAT));
+export function crc32(bytes) {
+  let crc = ALL_BITS;
+  for (const byte of bytes) {
+    crc = TABLE[(crc ^ byte) & BYTE_MASK] ^ (crc >>> 8);
+  }
+  return (crc ^ ALL_BITS) >>> 0;
 }
