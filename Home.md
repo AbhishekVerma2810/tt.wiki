@@ -1,27 +1,24 @@
-function addOnce(tag, attributes) {
-  return new Promise((resolve, reject) => {
-    const element = Object.assign(document.createElement(tag), attributes);
-    element.onload = resolve;
-    element.onerror = () =>
-      reject(new Error(`Could not load ${attributes.src ?? attributes.href}`));
-    document.head.append(element);
-  });
+/**
+ * Get an element by id or fail loudly (helps catch HTML/JS mismatches).
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
+export function byId(id) {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Missing element #${id}`);
+  return element;
 }
 
 /**
- * Load a classic <script> (used for the vendored QR libraries).
- * @param {URL|string} url
- * @returns {Promise<void>}
+ * Offer bytes to the user as a file download.
+ * @param {string} name
+ * @param {Uint8Array|Blob|string} content
  */
-export function loadScript(url) {
-  return addOnce('script', { src: String(url) });
-}
-
-/**
- * Load a stylesheet.
- * @param {URL|string} url
- * @returns {Promise<void>}
- */
-export function loadStyle(url) {
-  return addOnce('link', { rel: 'stylesheet', href: String(url) });
+export function downloadAs(name, content) {
+  const blob = content instanceof Blob ? content : new Blob([content]);
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
