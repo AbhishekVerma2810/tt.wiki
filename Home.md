@@ -1,24 +1,24 @@
-import { BASE64_SLICE_SIZE } from '../config.js';
+const FORMAT = 'deflate-raw';
 
-/**
- * Encode bytes as a base64 string (safe for very large inputs).
- * @param {Uint8Array} bytes
- * @returns {string}
- */
-export function bytesToBase64(bytes) {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += BASE64_SLICE_SIZE) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + BASE64_SLICE_SIZE));
-  }
-  return btoa(binary);
+async function pipeThrough(bytes, transform) {
+  const stream = new Blob([bytes]).stream().pipeThrough(transform);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 /**
- * Decode a base64 string back into bytes.
- * @param {string} text
- * @returns {Uint8Array}
+ * Compress bytes with deflate so fewer QR codes are needed.
+ * @param {Uint8Array} bytes
+ * @returns {Promise<Uint8Array>}
  */
-export function base64ToBytes(text) {
-  const binary = atob(text);
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+export function compress(bytes) {
+  return pipeThrough(bytes, new CompressionStream(FORMAT));
+}
+
+/**
+ * Reverse of {@link compress}.
+ * @param {Uint8Array} bytes
+ * @returns {Promise<Uint8Array>}
+ */
+export function decompress(bytes) {
+  return pipeThrough(bytes, new DecompressionStream(FORMAT));
 }
