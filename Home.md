@@ -1,35 +1,17 @@
-import { FEATURE_NAMES, loadFeatures } from './featureLoader.js';
+import { loadScript, loadStyle } from './src/shared/ui/assets.js';
+import { READER_HTML } from './src/ui/template.js';
+import { initScanView } from './src/ui/scanView.js';
 
-const byId = (id) => document.getElementById(id);
-
-function addTab(feature) {
-  const button = document.createElement('button');
-  button.textContent = feature.label;
-  button.dataset.feature = feature.id;
-  byId('tabs').append(button);
-  const section = document.createElement('section');
-  section.id = `tab-${feature.id}`;
-  byId('app').append(section);
-  return section;
-}
-
-function showTab(id) {
-  for (const section of byId('app').children) section.hidden = section.id !== `tab-${id}`;
-  for (const button of byId('tabs').children) {
-    button.classList.toggle('active', button.dataset.feature === id);
-  }
-}
-
-function onTabClick(event) {
-  if (event.target.dataset.feature) showTab(event.target.dataset.feature);
-}
-
-async function start() {
-  const features = await loadFeatures(FEATURE_NAMES, (name) => import(`../${name}/feature.js`));
-  byId('empty-message').hidden = features.length > 0;
-  await Promise.all(features.map((feature) => feature.mount(addTab(feature))));
-  byId('tabs').addEventListener('click', onTabClick);
-  if (features.length) showTab(features[0].id);
-}
-
-start();
+/** Reader plug-in: QR codes -> original file or folder. Needs nothing from other folders. */
+export const feature = {
+  id: 'reader',
+  label: 'Scan QR',
+  async mount(container) {
+    await Promise.all([
+      loadStyle(new URL('./feature.css', import.meta.url)),
+      loadScript(new URL('./lib/jsQR.js', import.meta.url)),
+    ]);
+    container.innerHTML = READER_HTML;
+    initScanView();
+  },
+};
