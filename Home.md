@@ -1,18 +1,29 @@
-body {
-  font-family: system-ui, sans-serif;
-  max-width: 960px;
-  margin: 1rem auto;
-  padding: 0 1rem;
+/** Folder names the shell tries to plug in. Add a name here to support a new feature. */
+export const FEATURE_NAMES = ['generator', 'reader'];
+
+/**
+ * @typedef {object} Feature
+ * @property {string} id
+ * @property {string} label
+ * @property {(container: HTMLElement) => Promise<void>} mount
+ */
+
+function noteMissing(name, error) {
+  console.info(`Feature "${name}" not available: ${error.message}`);
 }
-nav button.active {
-  font-weight: bold;
-  text-decoration: underline;
-}
-button,
-input[type='file'] {
-  margin: 0.25rem 0.25rem 0.25rem 0;
-}
-.hint {
-  color: #666;
-  font-size: 0.9rem;
+
+/**
+ * Load every feature whose folder exists. Missing folders are skipped quietly.
+ * @param {string[]} names
+ * @param {(name: string) => Promise<{feature: Feature}>} importer
+ * @returns {Promise<Feature[]>}
+ */
+export async function loadFeatures(names, importer) {
+  const attempts = names.map((name) =>
+    importer(name).then(
+      (module) => module.feature,
+      (error) => noteMissing(name, error),
+    ),
+  );
+  return (await Promise.all(attempts)).filter(Boolean);
 }
